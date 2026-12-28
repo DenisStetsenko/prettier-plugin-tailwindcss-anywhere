@@ -123,8 +123,8 @@ describe("index", () => {
     ],
     [
       "a printed string",
-      `<a class="<?= 'p-4 flex' ?>"><a class="<?php if ( $x ) echo 'p-4 flex' ?>">`,
-      `<a class="<?= 'flex p-4' ?>"><a class="<?php if ( $x ) echo 'flex p-4' ?>">`,
+      `<a class="<?= 'p-4 flex' ?>"><a class="<?php echo 'p-4 flex'; ?>">`,
+      `<a class="<?= 'flex p-4' ?>"><a class="<?php echo 'flex p-4'; ?>">`,
     ],
     [
       "both strings of a ternary",
@@ -132,14 +132,34 @@ describe("index", () => {
       `<a class="<?= $x['a'] === 'b' ? 'flex p-4' : 'block p-0 after:content-[\\'\\']' ?>">`,
     ],
     [
-      "a string before a concatenation",
-      `<a class="<?= $x ? 'p-4 flex ' . $y : '' ?>">`,
-      `<a class="<?= $x ? 'flex p-4 ' . $y : '' ?>">`,
+      "a ternary in esc_attr()",
+      `<a class="<?= esc_attr( $x ? 'p-4 flex' : 'p-0 block' ) ?>">`,
+      `<a class="<?= esc_attr( $x ? 'flex p-4' : 'block p-0' ) ?>">`,
     ],
     [
-      "strings joined with a space",
-      `<a class="a<?= 'b' . ( $x ? ' p-4 flex' : '' ) ?>"><a class="<?= 'a ' . ( $x ? 'p-4 flex' : 'p-0 block' ) . ' b' ?>">`,
-      `<a class="a<?= 'b' . ( $x ? ' flex p-4' : '' ) ?>"><a class="<?= 'a ' . ( $x ? 'flex p-4' : 'block p-0' ) . ' b' ?>">`,
+      "a fallback",
+      `<a class="<?= $x ?: 'p-4 flex' ?>"><a class="<?= $x['a b'] ?? 'p-4 flex' ?>">`,
+      `<a class="<?= $x ?: 'flex p-4' ?>"><a class="<?= $x['a b'] ?? 'flex p-4' ?>">`,
+    ],
+    [
+      "a ternary after a condition with parentheses",
+      `<a class="<?= ( f( $x['a'], [ 'p-4 flex' ] ) && ! $y ) ? 'p-4 flex' : '' ?>">`,
+      `<a class="<?= ( f( $x['a'], [ 'p-4 flex' ] ) && ! $y ) ? 'flex p-4' : '' ?>">`,
+    ],
+    [
+      "a string separated by its own spaces",
+      `<a class="a<?= $x ? ' p-4 flex ' : '' ?>b">`,
+      `<a class="a<?= $x ? ' flex p-4 ' : '' ?>b">`,
+    ],
+    [
+      "every part of an attribute with two PHP tags",
+      `<a class="p-4 flex <?= $x ? 'p-4 flex' : '' ?> p-0 block <?= $y ? 'p-2 grid' : '' ?> p-1 hidden">`,
+      `<a class="flex p-4 <?= $x ? 'flex p-4' : '' ?> block p-0 <?= $y ? 'grid p-2' : '' ?> hidden p-1">`,
+    ],
+    [
+      "an attribute on several lines",
+      `<a class="p-4 flex\r\n\t<?= $x\r\n\t? 'p-4 flex'\r\n\t: 'p-0 block' ?>\r\n\tp-2 grid\r\n<?= $y ?>">`,
+      `<a class="flex p-4\r\n\t<?= $x\r\n\t? 'flex p-4'\r\n\t: 'block p-0' ?>\r\n\tgrid p-2\r\n<?= $y ?>">`,
     ],
     [
       "a string after a class with a function",
@@ -157,14 +177,17 @@ describe("index", () => {
       `<?php f( [ 'class' => 'flex p-4' ] ); ?>`,
     ],
   ])("sorts in a PHP file: %s", async (_, text, expected) => {
-    const result = await format(text, {
-      parser: "anywhere",
-      filepath: "index.php",
-      // @ts-ignore
-      plugins: [plugin],
-    });
+    for (const input of [text, expected]) {
+      const result = await format(input, {
+        parser: "anywhere",
+        filepath: "index.php",
+        endOfLine: "auto",
+        // @ts-ignore
+        plugins: [plugin],
+      });
 
-    expect(result).toBe(expected);
+      expect(result).toBe(expected);
+    }
   });
 
   it.each([
@@ -201,6 +224,67 @@ describe("index", () => {
     [
       "code after a string ending in a colon",
       `<a class="<?= f( 'a:' ) . ' p-4 flex' ?>">`,
+    ],
+    [
+      "a class in the attribute completed by a tag",
+      `<a class="flex p-<?= $y ?>">`,
+    ],
+    [
+      "an array value ending in an unfinished class",
+      `<?php $a = [ 'class' => 'flex p-' ]; $b = [ 'class' => 'flex md:' ]; ?>`,
+    ],
+    [
+      "a compared array value",
+      `<?php f( [ 'class' => 'p-4 flex' === $y ] ); ?>`,
+    ],
+    [
+      "a string followed by a second output",
+      `<a class="<?php echo 'flex p-'; echo $y; ?>"><a class="<?= 'flex p-', $y ?>"><a class="<?php echo $x ? 'flex p-' : 'flex m-'; echo $y; ?>">`,
+    ],
+    [
+      "a string after a first output",
+      `<a class="<?php echo 'md:'; echo 'p-4 flex'; ?>"><a class="<?= $y, $x ? 'p-4 flex' : 'p-0 block' ?>">`,
+    ],
+    [
+      "a ternary used as an array index",
+      `<a class="<?= $m[ $x ? 'p-4 flex' : 'k' ] ?? 'm-0' ?>">`,
+    ],
+    [
+      "a compared ternary",
+      `<a class="<?= ( $x ? 'p-4 flex' : '' ) === $z ? 'a' : 'b' ?>">`,
+    ],
+    [
+      "a ternary passed to a function",
+      `<a class="<?= f( $x ? 'p-4 flex' : 'p-0 block' ) ?>">`,
+    ],
+    [
+      "a match",
+      `<a class="<?= match ( true ) { $x ? 'p-4 flex' : 'p-0 block' => $y } ?>">`,
+    ],
+    [
+      "a string in a condition",
+      `<a class="<?php if ( $x === 'p-4 flex' ) { echo 'p-4 flex'; } ?>">`,
+    ],
+    [
+      "strings joined in PHP",
+      `<a class="<?= 'p-4 flex ' . $y ?>"><a class="<?= 'a ' . ( $x ? 'p-4 flex' : '' ) ?>">`,
+    ],
+    [
+      "one string of a ternary completed after the tag",
+      `<a class="<?= $x ? 'flex p-' : 'block ' ?>4">`,
+    ],
+    [
+      "one string of a ternary completing the text before the tag",
+      `<a class="md:<?= $x ? ' a' : 'p-4 flex' ?>">`,
+    ],
+    [
+      "classes joined by the line break that PHP removes after a tag",
+      `<a class="<?= $x ?>\np-4 flex"><a class="<?= $x ? 'flex p-' : 'flex m-' ?>\n4"><a class="<?= $x ?>\n<?= $y ? 'p-4 flex' : '' ?>">`,
+    ],
+    ["double-quoted strings", `<a class="<?= $x ? "p-4 flex" : "" ?>">`],
+    [
+      "HTML joined in a PHP string",
+      `<?php echo '<a class="p-4 flex ' . $y . '">'; ?>`,
     ],
   ])("leaves as is in a PHP file: %s", async (_, text) => {
     const result = await format(text, {

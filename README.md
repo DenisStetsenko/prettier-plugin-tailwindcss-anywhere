@@ -147,14 +147,16 @@ For `*.php` files the plugin has its own rules, so you do not need a `regex`. If
 The plugin sorts:
 
 * the classes before and after a PHP tag in the attribute
-* a string in such a tag right after `<?=`, `echo`, `?` or `:`, so both strings of a ternary
+* the string that a tag in the attribute prints: `<?= 'p-4 flex' ?>`, both strings of a ternary, also in `esc_attr( ... )`, or a fallback after `?:` or `??`; `<?php echo ...; ?>` works the same
 * the value of `'class' => '...'`, anywhere in the file
 
 It leaves as is:
 
 * double-quoted PHP strings
-* strings that are compared, used as an array key or passed to a function, because they may not be classes
-* strings joined to other text or code without a space, because one class may be split between them, as in `'flex p-' . $size` or `md:<?= $x ? 'p-4 flex' : '' ?>`
+* strings that are compared, used as an array key or passed to a function other than `esc_attr()`, because they may not be classes
+* strings in a tag that does more than print one value, such as `<?php if ( $x ) { echo 'p-4 flex'; } ?>`
+* strings joined with `.` in a tag, and strings that touch the text around the tag, because one class may be split between them, as in `'flex p-' . $size` or `md:<?= $x ? 'p-4 flex' : '' ?>`
+* a value of `'class' => '...'` that ends in `-` or `:`, such as `'flex p-'`, because other code may complete its last class. If your code adds text without a space to a value that ends in a whole word, as in `$args['class'] . '--active'`, sorting can change which class gets it
 
 ## Getting involved
 
