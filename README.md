@@ -112,25 +112,40 @@ In this case, you can specify the following `regex` to sort only the part before
 
 If classes appear in more than one place in your templates, use alternation and give each branch its own capturing group. The plugin uses the first group that participated in the match, so only one of the branches has to apply at a time.
 
-For example, in PHP classes live both in the attribute itself and in string literals interpolated into it:
+For example, in PHP classes live in the attribute itself, in string literals interpolated into it, and in arrays of attributes:
 
 ```php
-<div class="p-0 container <?= $x ? 'relative after:content-[\'\'] inline-block' : '' ?>">
+<div class="p-0 container <?= $x ? 'relative after:content-[\'\'] inline-block' : 'p-4 flex' ?> pb-4 block">
+  <?php the_post_thumbnail( 'large', [ 'class' => 'w-full h-auto block' ] ); ?>
+</div>
 ```
 
 ```json5
 {
   "options": {
     "parser": "anywhere",
-    "regex": "(?<![\\w:-])class=\"([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?[^\"']*)'((?:[^'\\\\]|\\\\.)*)'",
+    "regex": "(?<![\\w:-])class=\"([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?[^\"']*)'((?:[^'\\\\]|\\\\.)*)'|'class'\\s*=>\\s*'((?:[^'\\\\]|\\\\.)*)'|(?<=(?<![\\w:-])class=\"[^\"]*\\?>\\s)([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?(?:(?!\\?>)[^\"])*[?:]\\s*)'((?:[^'\\\\]|\\\\.)*)'",
   }
 }
 ```
 
 ```diff
-- <div class="p-0 container <?= $x ? 'relative after:content-[\'\'] inline-block' : '' ?>">
-+ <div class="container p-0 <?= $x ? 'relative inline-block after:content-[\'\']' : '' ?>">
+- <div class="p-0 container <?= $x ? 'relative after:content-[\'\'] inline-block' : 'p-4 flex' ?> pb-4 block">
+-   <?php the_post_thumbnail( 'large', [ 'class' => 'w-full h-auto block' ] ); ?>
++ <div class="container p-0 <?= $x ? 'relative inline-block after:content-[\'\']' : 'flex p-4' ?> block pb-4">
++   <?php the_post_thumbnail( 'large', [ 'class' => 'block h-auto w-full' ] ); ?>
+  </div>
 ```
+
+The branches, in order, match:
+
+1. the attribute itself, up to the first PHP tag
+2. the first string inside a PHP tag, such as the first string of a ternary
+3. the value of `'class' => '...'`, anywhere in the file
+4. the classes after a PHP tag
+5. a string after `?` or `:` inside a PHP tag, such as the second string of a ternary
+
+Leave out the branches you do not need.
 
 The lookbehind keeps the second branch from touching quoted strings elsewhere in the file, and letting the first branch stop at `<` rather than at `'` keeps arbitrary values such as `after:content-['']` intact. Matching the string body as `(?:[^'\\]|\\.)*` rather than `[^']*` steps over escaped quotes, so `after:content-[\'\']` survives instead of being cut in half at the first `\'`.
 
