@@ -142,6 +142,18 @@ describe("index", () => {
     );
   });
 
+  it("leaves a shortcode with quoted attributes as is", async () => {
+    const text = `<div class="<?= do_shortcode('[btn class="p-4 flex m-0"]') ?>"></div>`;
+    const result = await format(text, {
+      parser: "anywhere",
+      // @ts-ignore
+      plugins: [plugin],
+      regex: "'([^']*)'",
+    });
+
+    expect(result).toBe(text);
+  });
+
   it("keeps the spaces around a class list that is only part of the attribute", async () => {
     const result = await format(
       `<li class="item<?= $x ? ' p-4 flex' : '' ?>"></li><li class="<?= $x ? 'p-4 flex ' : '' ?>item"></li><li class="a<?= ' ' ?>b"></li><li class="a<?=' p-4 flex'?>"></li>`,

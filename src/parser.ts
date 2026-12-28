@@ -62,11 +62,11 @@ export const parse = async (
       continue;
     }
 
-    // A double quote outside of brackets, unlike content-["x"], means markup or
-    // code rather than a class list, so such a value is left as is. So is one
-    // containing template code (<?, <% or {%), whose words would be sorted as
-    // if they were classes.
-    if (/"(?![^[\]]*\])|<[?%]|\{%/.test(value)) {
+    // A double quote with no bracket before it in the same word, unlike
+    // content-["x"], means markup or code rather than a class list, so such a
+    // value is left as is. So is one containing template code (<?, <% or {%),
+    // whose words would be sorted as if they were classes.
+    if (/"(?<!\[\S*")|<[?%]|\{%/.test(value)) {
       continue;
     }
 
