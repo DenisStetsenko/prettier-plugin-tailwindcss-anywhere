@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { type ParserOptions, resolveConfigFile } from "prettier";
 import { type Sorter, createSorter } from "prettier-plugin-tailwindcss/sorter";
+import { defaultRegex, phpRegex } from "./regex.js";
 import type { AnywhereNode } from "./types.js";
 
 // Reads the options the way prettier-plugin-tailwindcss does, including its
@@ -35,7 +36,9 @@ export const parse = async (
   let formattedText = "";
   let lastIndex = 0;
   let sorter: Sorter | undefined;
-  const regex = options.regex as string;
+  const regex =
+    (options.regex as string | undefined) ??
+    (options.filepath?.endsWith(".php") ? phpRegex : defaultRegex);
 
   // The "d" flag records where each group matched, so that only the captured
   // text is replaced, not every identical string elsewhere in the file.

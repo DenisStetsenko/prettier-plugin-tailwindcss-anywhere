@@ -117,39 +117,86 @@ describe("index", () => {
       `<a class="flex p-4 <?= $x ?>">`,
     ],
     [
-      "a string in a PHP tag",
-      `<a class="<?= 'p-4 flex' ?>">`,
-      `<a class="<?= 'flex p-4' ?>">`,
+      "the classes after a PHP tag",
+      `<a class="<?= $x ?> p-4 flex">`,
+      `<a class="<?= $x ?> flex p-4">`,
+    ],
+    [
+      "a printed string",
+      `<a class="<?= 'p-4 flex' ?>"><a class="<?php if ( $x ) echo 'p-4 flex' ?>">`,
+      `<a class="<?= 'flex p-4' ?>"><a class="<?php if ( $x ) echo 'flex p-4' ?>">`,
+    ],
+    [
+      "both strings of a ternary",
+      `<a class="<?= $x['a'] === 'b' ? 'p-4 flex' : 'p-0 after:content-[\\'\\'] block' ?>">`,
+      `<a class="<?= $x['a'] === 'b' ? 'flex p-4' : 'block p-0 after:content-[\\'\\']' ?>">`,
+    ],
+    [
+      "a string before a concatenation",
+      `<a class="<?= $x ? 'p-4 flex ' . $y : '' ?>">`,
+      `<a class="<?= $x ? 'flex p-4 ' . $y : '' ?>">`,
     ],
     [
       "an array value",
       `<?php f( [ 'class' => 'p-4 flex' ] ); ?>`,
       `<?php f( [ 'class' => 'flex p-4' ] ); ?>`,
     ],
-    [
-      "the classes after a PHP tag",
-      `<a class="<?= $x ?> p-4 flex">`,
-      `<a class="<?= $x ?> flex p-4">`,
-    ],
-    [
-      "both strings of a ternary",
-      `<a class="<?= $x ? 'p-4 flex' : 'p-0 block' ?>">`,
-      `<a class="<?= $x ? 'flex p-4' : 'block p-0' ?>">`,
-    ],
-    [
-      "no strings outside of these places",
-      `<?php $s = 'p-4 flex'; ?><a :class="p-4 flex" id="<?= 'p-4 flex' ?>">`,
-      `<?php $s = 'p-4 flex'; ?><a :class="p-4 flex" id="<?= 'p-4 flex' ?>">`,
-    ],
-  ])("with the PHP regex from the README: %s", async (_, text, expected) => {
+  ])("sorts in a PHP file: %s", async (_, text, expected) => {
     const result = await format(text, {
       parser: "anywhere",
+      filepath: "index.php",
       // @ts-ignore
       plugins: [plugin],
-      regex: String.raw`(?<![\w:-])class="([^"<]*)(?:"| <)|(?<=(?<![\w:-])class="[^"]*<\?[^"']*)'((?:[^'\\]|\\.)*)'|'class'\s*=>\s*'((?:[^'\\]|\\.)*)'|(?<=(?<![\w:-])class="[^"]*\?>\s)([^"<]*)(?:"| <)|(?<=(?<![\w:-])class="[^"]*<\?(?:(?!\?>)[^"])*[?:]\s*)'((?:[^'\\]|\\.)*)'`,
     });
 
     expect(result).toBe(expected);
+  });
+
+  it.each([
+    ["a variable", `<?php $s = 'p-4 flex'; ?>`],
+    ["another attribute", `<a :class="p-4 flex" id="<?= 'p-4 flex' ?>">`],
+    ["a compared string", `<a class="<?= $x === 'p-4 flex' ? 'a' : 'b' ?>">`],
+    [
+      "a string compared after a ternary",
+      `<a class="<?= $x ? 'p-4 flex' === $y : '' ?>">`,
+    ],
+    ["an array index", `<a class="<?= $x['p-4 flex'] ?>">`],
+    ["an array key", `<a class="<?= f( [ 'p-4 flex' => $x ] ) ?>">`],
+    ["an argument", `<a class="<?= f( 'p-4 flex' ) ?>">`],
+    [
+      "a class completed by concatenation",
+      `<a class="<?= $x ? 'flex p-' . $y : '' ?>"><?php f( [ 'class' => 'flex p-' . $y ] ); ?>`,
+    ],
+    [
+      "code after a string ending in a colon",
+      `<a class="<?= f( 'a:' ) . ' p-4 flex' ?>">`,
+    ],
+  ])("leaves as is in a PHP file: %s", async (_, text) => {
+    const result = await format(text, {
+      parser: "anywhere",
+      filepath: "index.php",
+      // @ts-ignore
+      plugins: [plugin],
+    });
+
+    expect(result).toBe(text);
+  });
+
+  it("prefers the regex option in a PHP file", async () => {
+    const result = await format(
+      `<a class="p-4 flex" data-class="p-4 flex"><?php f( [ 'class' => 'p-4 flex' ] ); ?>`,
+      {
+        parser: "anywhere",
+        filepath: "index.php",
+        // @ts-ignore
+        plugins: [plugin],
+        regex: 'data-class="([^"]*)"',
+      },
+    );
+
+    expect(result).toBe(
+      `<a class="p-4 flex" data-class="flex p-4"><?php f( [ 'class' => 'p-4 flex' ] ); ?>`,
+    );
   });
 
   it("leaves identical text outside a match untouched", async () => {

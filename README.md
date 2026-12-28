@@ -77,7 +77,7 @@ For example, by setting `.prettierrc` as follows, you can sort classes even in f
 
 ### `regex`
 
-**default:** `(?<![\w:-])class="([^"]*)"`
+**default:** `(?<![\w:-])class="([^"]*)"`, and [separate rules](#php) for `*.php` files
 
 The `regex` option allows you to specify the part that corresponds to the value of the class attribute using a regular expression.
 
@@ -112,19 +112,26 @@ In this case, you can specify the following `regex` to sort only the part before
 
 If classes appear in more than one place in your templates, use alternation and give each branch its own capturing group. The plugin uses the first group that participated in the match, so only one of the branches has to apply at a time.
 
-For example, in PHP classes live in the attribute itself, in string literals interpolated into it, and in arrays of attributes:
-
-```php
-<div class="p-0 container <?= $x ? 'relative after:content-[\'\'] inline-block' : 'p-4 flex' ?> pb-4 block">
-  <?php the_post_thumbnail( 'large', [ 'class' => 'w-full h-auto block' ] ); ?>
-</div>
-```
+For example, to sort the classes in single-quoted attributes as well:
 
 ```json5
 {
   "options": {
     "parser": "anywhere",
-    "regex": "(?<![\\w:-])class=\"([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?[^\"']*)'((?:[^'\\\\]|\\\\.)*)'|'class'\\s*=>\\s*'((?:[^'\\\\]|\\\\.)*)'|(?<=(?<![\\w:-])class=\"[^\"]*\\?>\\s)([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?(?:(?!\\?>)[^\"])*[?:]\\s*)'((?:[^'\\\\]|\\\\.)*)'",
+    "regex": "(?<![\\w:-])class=\"([^\"]*)\"|(?<![\\w:-])class='([^']*)'",
+  }
+}
+```
+
+### PHP
+
+For `*.php` files the plugin has its own rules, so you do not need a `regex`. If you set one, it replaces these rules.
+
+```json5
+{
+  "files": "*.php",
+  "options": {
+    "parser": "anywhere",
   }
 }
 ```
@@ -137,24 +144,17 @@ For example, in PHP classes live in the attribute itself, in string literals int
   </div>
 ```
 
-The branches, in order, match:
+The plugin sorts:
 
-1. the attribute itself, up to the first PHP tag
-2. the first string inside a PHP tag, such as the first string of a ternary
-3. the value of `'class' => '...'`, anywhere in the file
-4. the classes after a PHP tag
-5. a string after `?` or `:` inside a PHP tag, such as the second string of a ternary
+* the classes before and after a PHP tag in the attribute
+* a string in such a tag right after `<?=`, `echo`, `?` or `:`, so both strings of a ternary
+* the value of `'class' => '...'`, anywhere in the file
 
-Leave out the branches you do not need.
+It leaves as is:
 
-The lookbehind keeps the second branch from touching quoted strings elsewhere in the file, and letting the first branch stop at `<` rather than at `'` keeps arbitrary values such as `after:content-['']` intact. Matching the string body as `(?:[^'\\]|\\.)*` rather than `[^']*` steps over escaped quotes, so `after:content-[\'\']` survives instead of being cut in half at the first `\'`.
-
-Only single-quoted PHP strings are covered. A double-quoted one already closes the attribute as far as a regular expression can tell, so the lookbehind never reaches into it. The attribute itself is still sorted by the first branch, the string is simply left alone:
-
-```diff
-- <div class="p-0 container <?= $x ? "items-center m-0 flex" : '' ?>">
-+ <div class="container p-0 <?= $x ? "items-center m-0 flex" : '' ?>">
-```
+* double-quoted PHP strings
+* strings that are compared, used as an array key or passed to a function, because they may not be classes
+* strings joined with `.`, unless the string ends with a space, because the last class may be incomplete, as in `'flex p-' . $size`
 
 ## Getting involved
 
