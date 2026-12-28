@@ -113,6 +113,63 @@ describe("index", () => {
     );
   });
 
+  it("keeps the spaces around a class list that is only part of the attribute", async () => {
+    const result = await format(
+      `<li class="item<?= $x ? ' p-4 flex' : '' ?>"></li><li class="<?= $x ? 'p-4 flex ' : '' ?>item"></li><li class="a<?= ' ' ?>b"></li><li class="a<?=' p-4 flex'?>"></li>`,
+      {
+        parser: "anywhere",
+        // @ts-ignore
+        plugins: [plugin],
+        regex:
+          'class="([^"<]*)(?:"| <)|(?<=class="[^"]*<\\?[^"\']*)\'([^\']*)\'',
+      },
+    );
+
+    expect(result).toMatchInlineSnapshot(
+      `"<li class="item<?= $x ? ' flex p-4' : '' ?>"></li><li class="<?= $x ? 'flex p-4 ' : '' ?>item"></li><li class="a<?= ' ' ?>b"></li><li class="a<?=' flex p-4'?>"></li>"`,
+    );
+  });
+
+  it("trims the spaces around a whole attribute value", async () => {
+    const result = await format(`<div class="\n  p-4\n  flex\n"></div>`, {
+      parser: "anywhere",
+      // @ts-ignore
+      plugins: [plugin],
+    });
+
+    expect(result).toMatchInlineSnapshot(`"<div class="flex p-4"></div>"`);
+  });
+
+  it("leaves bound class attributes as is", async () => {
+    const result = await format(
+      `<div class="p-4 flex" :class="{ 'p-4 flex mt-2': open }" x-bind:class="hidden ? 'a' : 'b'"></div>`,
+      {
+        parser: "anywhere",
+        // @ts-ignore
+        plugins: [plugin],
+      },
+    );
+
+    expect(result).toMatchInlineSnapshot(
+      `"<div class="flex p-4" :class="{ 'p-4 flex mt-2': open }" x-bind:class="hidden ? 'a' : 'b'"></div>"`,
+    );
+  });
+
+  it("leaves a value containing template code as is", async () => {
+    const result = await format(
+      `<div class="grow<?= $x ? ' flex p-4 mt-2' : '' ?>"></div><div class="p-4 {% if x %}flex{% endif %} flex"></div><div class="p-4 <%= x %> flex"></div><div class="p-4 flex"></div>`,
+      {
+        parser: "anywhere",
+        // @ts-ignore
+        plugins: [plugin],
+      },
+    );
+
+    expect(result).toMatchInlineSnapshot(
+      `"<div class="grow<?= $x ? ' flex p-4 mt-2' : '' ?>"></div><div class="p-4 {% if x %}flex{% endif %} flex"></div><div class="p-4 <%= x %> flex"></div><div class="flex p-4"></div>"`,
+    );
+  });
+
   it("with a regex capturing overlapping groups", async () => {
     const result = await format(`<div class="p-0 container m-0"></div>`, {
       parser: "anywhere",

@@ -47,7 +47,7 @@ export const options: Record<string, SupportOption> = {
   regex: {
     type: "string",
     category: "Format",
-    default: 'class="([^"]*)"',
+    default: '(?<![\\w:-])class="([^"]*)"',
     description: "regex to match class attribute",
   },
 };

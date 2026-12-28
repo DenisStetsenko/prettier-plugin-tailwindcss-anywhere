@@ -46,13 +46,20 @@ export const parse = async (
 
     // A double quote would end the class attribute below and break the HTML,
     // and Prettier does not sort values written with entities either, so such
-    // a value is left as is.
-    if (value.includes('"')) {
+    // a value is left as is. So is one containing template code (<?, <% or
+    // {%), whose words would be sorted as if they were classes.
+    if (/"|<[?%]|\{%/.test(value)) {
       continue;
     }
 
-    const fixedValue = (
-      await format(`<div class="${value}"></div>`, {
+    // Prettier trims the value, but the spaces around a class list that is only
+    // part of an attribute separate it from its neighbours, so they are kept.
+    const isWholeAttribute =
+      /\w="$/.test(text.slice(0, start).slice(-3)) && text[end] === '"';
+    const classes = isWholeAttribute ? value : value.trim();
+
+    const fixedClasses = (
+      await format(`<div class="${classes}"></div>`, {
         ...tailwindOptions,
         filepath: options.filepath,
         parser: "html",
@@ -62,7 +69,9 @@ export const parse = async (
       })
     ).match(/class="([^"]*)"/)?.[1];
 
-    formattedText += text.slice(lastIndex, start) + fixedValue;
+    formattedText +=
+      text.slice(lastIndex, start) +
+      value.replace(classes, () => fixedClasses ?? classes);
     lastIndex = end;
   }
 

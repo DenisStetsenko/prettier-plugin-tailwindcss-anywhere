@@ -77,9 +77,13 @@ For example, by setting `.prettierrc` as follows, you can sort classes even in f
 
 ### `regex`
 
-**default:** `class="([^"]*)"`
+**default:** `(?<![\w:-])class="([^"]*)"`
 
 The `regex` option allows you to specify the part that corresponds to the value of the class attribute using a regular expression.
+
+The lookbehind `(?<![\w:-])` skips attributes that hold code rather than a class list, such as `:class` and `x-bind:class`. Keep it if you write your own `regex`.
+
+A value containing template code (`<?`, `<%` or `{%`) is left as is. To sort the classes around that code, use a `regex` that captures only them.
 
 For example, if you have the following text:
 
@@ -93,7 +97,7 @@ In this case, you can specify the following `regex` to sort only the part before
 {
   "options": {
     "parser": "anywhere",
-    "regex": "class=\"([^{}\"]*)(?:\"| {)", // <-- here
+    "regex": "(?<![\\w:-])class=\"([^{}\"]*)(?:\"| {)", // <-- here
   }
 }
 ```
@@ -118,7 +122,7 @@ For example, in PHP classes live both in the attribute itself and in string lite
 {
   "options": {
     "parser": "anywhere",
-    "regex": "class=\"([^\"<]*)(?:\"| <)|(?<=class=\"[^\"]*<\\?[^\"']*)'((?:[^'\\\\]|\\\\.)*)'",
+    "regex": "(?<![\\w:-])class=\"([^\"<]*)(?:\"| <)|(?<=(?<![\\w:-])class=\"[^\"]*<\\?[^\"']*)'((?:[^'\\\\]|\\\\.)*)'",
   }
 }
 ```
