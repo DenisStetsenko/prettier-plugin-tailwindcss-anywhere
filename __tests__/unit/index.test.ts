@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { format, formatWithCursor } from "prettier";
 import * as prettierPluginTailwindcss from "prettier-plugin-tailwindcss";
 import { describe, expect, it } from "vitest";
@@ -46,6 +47,34 @@ describe("index", () => {
     expect(result).toMatchInlineSnapshot(`
       "<div class="container m-0 p-0 p-0"></div>"
     `);
+  });
+
+  it.each(["tailwindStylesheet", "tailwindEntryPoint", "tailwindConfig"])(
+    "resolves a relative %s against the Prettier config",
+    async (option) => {
+      const result = await format(`<div class="text-brand p-4"></div>`, {
+        parser: "anywhere",
+        filepath: fileURLToPath(
+          new URL("../fixtures/project/views/index.php", import.meta.url),
+        ),
+        // @ts-ignore
+        plugins: [prettierPluginTailwindcss, plugin],
+        [option]: "./input.css",
+      });
+
+      expect(result).toBe(`<div class="p-4 text-brand"></div>`);
+    },
+  );
+
+  it("keeps the whitespace with tailwindPreserveWhitespace", async () => {
+    const result = await format(`<div class="\n  p-4\n  flex\n"></div>`, {
+      parser: "anywhere",
+      // @ts-ignore
+      plugins: [prettierPluginTailwindcss, plugin],
+      tailwindPreserveWhitespace: true,
+    });
+
+    expect(result).toBe(`<div class="\n  flex\n  p-4\n"></div>`);
   });
 
   it("quotes inside an arbitrary value", async () => {
@@ -97,9 +126,9 @@ describe("index", () => {
     );
   });
 
-  it("leaves a value containing a double quote as is", async () => {
+  it("sorts a value containing double quotes only inside brackets", async () => {
     const result = await format(
-      `<div class='uppercase content-["x"] relative'></div><div class='p-0 container m-0'></div>`,
+      `<div class='uppercase content-["x"] relative'></div><div class='data-[state="open"]:flex p-4'></div><?= '<div class='p-4 "flex" m-0'>' ?>`,
       {
         parser: "anywhere",
         // @ts-ignore
@@ -108,8 +137,8 @@ describe("index", () => {
       },
     );
 
-    expect(result).toMatchInlineSnapshot(
-      `"<div class='uppercase content-["x"] relative'></div><div class='container m-0 p-0'></div>"`,
+    expect(result).toBe(
+      `<div class='relative uppercase content-["x"]'></div><div class='p-4 data-[state="open"]:flex'></div><?= '<div class='p-4 "flex" m-0'>' ?>`,
     );
   });
 

@@ -1,6 +1,32 @@
-import { type ParserOptions, type Plugin, format } from "prettier";
-import * as prettierPluginTailwindcss from "prettier-plugin-tailwindcss";
+import { dirname } from "node:path";
+import { type ParserOptions, resolveConfigFile } from "prettier";
+import { type Sorter, createSorter } from "prettier-plugin-tailwindcss/sorter";
 import type { AnywhereNode } from "./types.js";
+
+// Reads the options the way prettier-plugin-tailwindcss does, including its
+// deprecated ways to name a stylesheet.
+const createSorterFromOptions = async (
+  options: ParserOptions,
+): Promise<Sorter> => {
+  const config = options.tailwindConfig as string | undefined;
+  const isStylesheet = config?.endsWith(".css");
+  const configFile = await resolveConfigFile(options.filepath);
+
+  const sorterOptions = {
+    base: configFile ? dirname(configFile) : undefined,
+    filepath: options.filepath,
+    configPath: isStylesheet ? undefined : config,
+    stylesheetPath: (options.tailwindStylesheet ||
+      options.tailwindEntryPoint ||
+      (isStylesheet ? config : undefined)) as string | undefined,
+    preserveWhitespace: options.tailwindPreserveWhitespace as boolean,
+    preserveDuplicates: options.tailwindPreserveDuplicates as boolean,
+    // Supported at runtime, but missing from the published types.
+    packageName: options.tailwindPackageName,
+  };
+
+  return createSorter(sorterOptions);
+};
 
 export const parse = async (
   text: string,
@@ -8,16 +34,8 @@ export const parse = async (
 ): Promise<AnywhereNode> => {
   let formattedText = "";
   let lastIndex = 0;
+  let sorter: Sorter | undefined;
   const regex = options.regex as string;
-
-  // Forward the user's prettier-plugin-tailwindcss options (and the file path
-  // it resolves the Tailwind config against) to the nested format() call,
-  // otherwise the plugin sorts against the default theme only.
-  const tailwindOptions = Object.fromEntries(
-    Object.keys(prettierPluginTailwindcss.options)
-      .filter((key) => options[key] !== undefined)
-      .map((key) => [key, options[key]]),
-  );
 
   // The "d" flag records where each group matched, so that only the captured
   // text is replaced, not every identical string elsewhere in the file.
@@ -44,34 +62,26 @@ export const parse = async (
       continue;
     }
 
-    // A double quote would end the class attribute below and break the HTML,
-    // and Prettier does not sort values written with entities either, so such
-    // a value is left as is. So is one containing template code (<?, <% or
-    // {%), whose words would be sorted as if they were classes.
-    if (/"|<[?%]|\{%/.test(value)) {
+    // A double quote outside of brackets, unlike content-["x"], means markup or
+    // code rather than a class list, so such a value is left as is. So is one
+    // containing template code (<?, <% or {%), whose words would be sorted as
+    // if they were classes.
+    if (/"(?![^[\]]*\])|<[?%]|\{%/.test(value)) {
       continue;
     }
 
-    // Prettier trims the value, but the spaces around a class list that is only
-    // part of an attribute separate it from its neighbours, so they are kept.
+    // The sorter trims the value, but the spaces around a class list that is
+    // only part of an attribute separate it from its neighbours, so they are
+    // kept.
     const isWholeAttribute =
       /\w="$/.test(text.slice(0, start).slice(-3)) && text[end] === '"';
     const classes = isWholeAttribute ? value : value.trim();
 
-    const fixedClasses = (
-      await format(`<div class="${classes}"></div>`, {
-        ...tailwindOptions,
-        filepath: options.filepath,
-        parser: "html",
-        // v0.8 types its parsers as possibly lazy, which Prettier's Plugin
-        // type does not allow, although it accepts them at runtime.
-        plugins: [prettierPluginTailwindcss as unknown as Plugin],
-      })
-    ).match(/class="([^"]*)"/)?.[1];
+    sorter ??= await createSorterFromOptions(options);
+    const [fixedClasses] = sorter.sortClassAttributes([classes]);
 
     formattedText +=
-      text.slice(lastIndex, start) +
-      value.replace(classes, () => fixedClasses ?? classes);
+      text.slice(lastIndex, start) + value.replace(classes, () => fixedClasses);
     lastIndex = end;
   }
 
