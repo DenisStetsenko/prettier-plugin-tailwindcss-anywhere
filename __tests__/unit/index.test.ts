@@ -109,6 +109,49 @@ describe("index", () => {
     );
   });
 
+  it.each([
+    ["the attribute", `<a class="p-4 flex">`, `<a class="flex p-4">`],
+    [
+      "the attribute before a PHP tag",
+      `<a class="p-4 flex <?= $x ?>">`,
+      `<a class="flex p-4 <?= $x ?>">`,
+    ],
+    [
+      "a string in a PHP tag",
+      `<a class="<?= 'p-4 flex' ?>">`,
+      `<a class="<?= 'flex p-4' ?>">`,
+    ],
+    [
+      "an array value",
+      `<?php f( [ 'class' => 'p-4 flex' ] ); ?>`,
+      `<?php f( [ 'class' => 'flex p-4' ] ); ?>`,
+    ],
+    [
+      "the classes after a PHP tag",
+      `<a class="<?= $x ?> p-4 flex">`,
+      `<a class="<?= $x ?> flex p-4">`,
+    ],
+    [
+      "both strings of a ternary",
+      `<a class="<?= $x ? 'p-4 flex' : 'p-0 block' ?>">`,
+      `<a class="<?= $x ? 'flex p-4' : 'block p-0' ?>">`,
+    ],
+    [
+      "no strings outside of these places",
+      `<?php $s = 'p-4 flex'; ?><a :class="p-4 flex" id="<?= 'p-4 flex' ?>">`,
+      `<?php $s = 'p-4 flex'; ?><a :class="p-4 flex" id="<?= 'p-4 flex' ?>">`,
+    ],
+  ])("with the PHP regex from the README: %s", async (_, text, expected) => {
+    const result = await format(text, {
+      parser: "anywhere",
+      // @ts-ignore
+      plugins: [plugin],
+      regex: String.raw`(?<![\w:-])class="([^"<]*)(?:"| <)|(?<=(?<![\w:-])class="[^"]*<\?[^"']*)'((?:[^'\\]|\\.)*)'|'class'\s*=>\s*'((?:[^'\\]|\\.)*)'|(?<=(?<![\w:-])class="[^"]*\?>\s)([^"<]*)(?:"| <)|(?<=(?<![\w:-])class="[^"]*<\?(?:(?!\?>)[^"])*[?:]\s*)'((?:[^'\\]|\\.)*)'`,
+    });
+
+    expect(result).toBe(expected);
+  });
+
   it("leaves identical text outside a match untouched", async () => {
     const result = await format(
       `<?php $s = 'p-0 container m-0'; ?><div class="p-0 container <?= $x ? 'p-0 container m-0' : '' ?>"></div>`,
