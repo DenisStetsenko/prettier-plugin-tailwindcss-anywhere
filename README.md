@@ -83,7 +83,7 @@ The `regex` option allows you to specify the part that corresponds to the value 
 
 The lookbehind `(?<![\w:-])` skips attributes that hold code rather than a class list, such as `:class` and `x-bind:class`. Keep it if you write your own `regex`.
 
-A value containing template code (`<?`, `<%` or `{%`) is left as is. To sort the classes around that code, use a `regex` that captures only them.
+A value containing template code is left as is, because sorting it could move a class out of its condition. The plugin recognizes code by `<?`, `<%`, `{%`, `{{`, `{#`, `{/`, `@end` and by quotes outside of brackets, as in `' . $x . '`. To sort the classes around that code, use a `regex` that captures only them.
 
 For example, if you have the following text:
 

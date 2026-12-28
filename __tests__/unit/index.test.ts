@@ -142,6 +142,24 @@ describe("index", () => {
     );
   });
 
+  it.each([
+    `p-4 ' . ( $x ? 'js-a flex js-b' : '' ) . ' m-0`,
+    `w-[1px]'.($x ? 'js-a flex w-[3px]' : '').' m-0`,
+    "p-4 ${x ? 'js-a flex js-b' : ''} m-0",
+    "p-4 @if($x) flex @endif m-0",
+    "p-4 {if $x} flex {/if} m-0",
+    "p-4 {# flex #} m-0",
+  ])("leaves a value containing code as is: %s", async (value) => {
+    const text = `<div class="${value}"></div>`;
+    const result = await format(text, {
+      parser: "anywhere",
+      // @ts-ignore
+      plugins: [plugin],
+    });
+
+    expect(result).toBe(text);
+  });
+
   it("leaves a shortcode with quoted attributes as is", async () => {
     const text = `<div class="<?= do_shortcode('[btn class="p-4 flex m-0"]') ?>"></div>`;
     const result = await format(text, {
