@@ -137,6 +137,21 @@ describe("index", () => {
       `<a class="<?= $x ? 'flex p-4 ' . $y : '' ?>">`,
     ],
     [
+      "strings joined with a space",
+      `<a class="a<?= 'b' . ( $x ? ' p-4 flex' : '' ) ?>"><a class="<?= 'a ' . ( $x ? 'p-4 flex' : 'p-0 block' ) . ' b' ?>">`,
+      `<a class="a<?= 'b' . ( $x ? ' flex p-4' : '' ) ?>"><a class="<?= 'a ' . ( $x ? 'flex p-4' : 'block p-0' ) . ' b' ?>">`,
+    ],
+    [
+      "a string after a class with a function",
+      `<a class="w-[calc(1.5rem+var(--a))] <?= $x ? 'p-4 flex' : '' ?>">`,
+      `<a class="w-[calc(1.5rem+var(--a))] <?= $x ? 'flex p-4' : '' ?>">`,
+    ],
+    [
+      "a class containing <",
+      `<a class="p-4 [@media(width<600px)]:hidden flex">`,
+      `<a class="flex p-4 [@media(width<600px)]:hidden">`,
+    ],
+    [
       "an array value",
       `<?php f( [ 'class' => 'p-4 flex' ] ); ?>`,
       `<?php f( [ 'class' => 'flex p-4' ] ); ?>`,
@@ -166,6 +181,22 @@ describe("index", () => {
     [
       "a class completed by concatenation",
       `<a class="<?= $x ? 'flex p-' . $y : '' ?>"><?php f( [ 'class' => 'flex p-' . $y ] ); ?>`,
+    ],
+    [
+      "a class completed after a parenthesis",
+      `<a class="<?= ( $x ? 'flex p-' : 'flex m-' ) . $y ?>">`,
+    ],
+    [
+      "a class completed after the tag",
+      `<a class="<?= $x ? 'flex p-' : 'flex m-' ?>4"><a class="<?= 'flex p-' ?><?= $y ?>">`,
+    ],
+    [
+      "a class started before the tag",
+      `<a class="md:<?= $x ? 'p-4 flex' : 'p-0 block' ?>">`,
+    ],
+    [
+      "a class started before a parenthesis",
+      `<a class="<?= 'md:' . ( $x ? 'p-4 flex' : 'p-0 block' ) ?>">`,
     ],
     [
       "code after a string ending in a colon",

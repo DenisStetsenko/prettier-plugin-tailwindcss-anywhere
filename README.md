@@ -154,7 +154,7 @@ It leaves as is:
 
 * double-quoted PHP strings
 * strings that are compared, used as an array key or passed to a function, because they may not be classes
-* strings joined with `.`, unless the string ends with a space, because the last class may be incomplete, as in `'flex p-' . $size`
+* strings joined to other text or code without a space, because one class may be split between them, as in `'flex p-' . $size` or `md:<?= $x ? 'p-4 flex' : '' ?>`
 
 ## Getting involved
 
